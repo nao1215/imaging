@@ -53,24 +53,24 @@ go test . -run '^$' -fuzz '^FuzzDecode$' -fuzztime 1m
 
 ## Mutation testing
 
-[gremlins](https://github.com/go-gremlins/gremlins) v0.6.0 changes one comparison, bound or arithmetic operator at a time and runs the package's tests; a mutant no test notices is a line the tests execute without checking. The `Mutation` workflow (`.github/workflows/mutation.yml`) mutates the lines a pull request changes, and the whole package once a week. Either run fails when the efficacy is 90% or less; the threshold is in `.gremlins.yaml`, because gremlins v0.6.0 ignores the value of `--threshold-efficacy`. A pull request that changes no mutable line has no mutants and passes.
+[gomagi](https://github.com/nao1215/gomagi) changes one comparison, bound, arithmetic or logical operator at a time and runs the tests that cover it; a mutant no test notices is a line the tests execute without checking. The `Mutation` workflow (`.github/workflows/mutation.yml`) mutates the whole package on every pull request that touches Go code and once a week, and fails when the score (killed / (killed + lived)) is below 90%. The full run takes about a minute on a 32-CPU machine with `--workers 4`.
 
 ```sh
-export GOFLAGS=-count=1   # a cached test run sets every mutant's timeout to milliseconds
-gremlins unleash --workers 4 --timeout-coefficient 10 .
-git config diff.context 0; git config diff.interHunkContext 0   # one hunk per edit, so --diff sees every changed line
-gremlins unleash --diff origin/main --workers 4 .
+go install github.com/nao1215/gomagi/cmd/gomagi@latest
+gomagi run --workers 4 ./...
+gomagi run --workers 4 --diff origin/main ./...   # only the lines changed since origin/main
 ```
 
 The four mutants that survive on the lines of the faster resize are in the test `resizeNearest` uses to choose between reading a non-NRGBA source pixel by pixel and converting it whole. Both branches give the same pixels, so no test can tell them apart: they are equivalent mutants. The other survivors there were removed by writing the loops so that a changed bound reads past a slice and panics, rather than by adding tests.
 
-Efficacy (killed / (killed + lived)) with `--workers 8 --timeout-coefficient 10`, `GOFLAGS=-count=1` and a 4 GiB memory cap per process. A timed-out mutant is one whose tests no longer finish, counted apart from both:
+Efficacy (killed / (killed + lived)). The first three rows are gremlins v0.6.0 with `--workers 8 --timeout-coefficient 10`, `GOFLAGS=-count=1` and a 4 GiB memory cap per process; the last is gomagi, which also mutates logical operators and assignments, so its counts are not comparable with the rows above. A timed-out mutant is one whose tests no longer finish, counted apart from both:
 
 | Measured | Killed | Lived | Not covered | Timed out | Efficacy |
 |---|---|---|---|---|---|
 | 2026-11-19, first full run (`--workers 4`) | 1157 | 119 | 8 | 4 | 90.67% |
 | 2026-11-26, main at v1.0.13, re-measured with the settings above | 1108 | 168 | 8 | 4 | 86.83% |
 | 2026-11-26, after this round of tests | 1240 | 109 | 8 | 8 | 91.92% |
+| 2026-12-01, gomagi v0.1.0, `--workers 4` | 1355 | 130 | 0 | 8 | 91.25% |
 
 The second row is the same code as the first, measured again: the first run's figure does not reproduce, so it is not a baseline to compare against. The tests that raised the third row: every resampling kernel against the textbook form of its formula (`kernel_test.go`), which killed 41 mutants in the filters no golden image uses; `scan` indexing the last byte of its destination, so a row slice of the wrong length panics instead of being written past its end within its capacity; `parallel` over a range that does not start at zero; and the margins of `PasteCenter` and `OverlayCenter`.
 
