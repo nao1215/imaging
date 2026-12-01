@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- Mutation testing passes a pull request whose changed lines hold no mutant, such as one that changes only tests or comments. gremlins counts every mutant outside the diff as skipped and reported 0% efficacy for such a pull request, which failed the threshold.
+- Mutation testing runs with gomagi instead of gremlins. The whole package is mutated on every pull request that touches Go code, in about a minute, and the run fails when the mutation score is below 90%. `.gremlins.yaml` is removed.
 
 ## [1.0.14] - 2026-11-27
 
