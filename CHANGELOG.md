@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- A golden test covers transparency carried through a chain of functions: a badge with soft edges pasted into the middle of a transparent `New` canvas, turned 27 degrees by `Rotate` with a transparent fill, scaled by `Resize` with `Linear`, laid over a photo by `OverlayCenter` at opacity 0.5, and written as a JPEG at quality 80. The composite must stay opaque and match `testdata/out_composite.png`, and the decoded JPEG must match `testdata/out_composite_q80.jpg`.
+- A differential test decodes each orientation test file with `AutoOrientation(true)` and again plainly, correcting the second from the tag `ReadOrientation` returns with only `FlipV` and the quarter turns. The two agree pixel for pixel for the untagged file and all eight orientations.
+
 - Mutation testing runs with gomagi instead of gremlins. The whole package is mutated on every pull request that touches Go code, in about a minute, and the run fails when the mutation score is below 90%. `.gremlins.yaml` is removed.
 
 ## [1.0.14] - 2026-11-27
