@@ -1,9 +1,12 @@
 package imaging
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"image/draw"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"pgregory.net/rapid"
@@ -240,4 +243,79 @@ func TestDifferential_OverlayMatchesDrawOver(t *testing.T) {
 		draw.Draw(want, image.Rectangle{Min: pos, Max: pos.Add(img.Bounds().Size())}.Sub(b.Min), img, img.Bounds().Min, draw.Over)
 		requireSame(t, fmt.Sprintf("Overlay at %v vs draw.Over", pos), Overlay(bg, img, pos, 1), want, 1)
 	})
+}
+
+// orientByHand corrects img for the EXIF orientation o using only FlipV and
+// the three quarter turns, the way a caller does who reads the tag with
+// ReadOrientation and fixes the image up after a plain Decode. Each case is
+// worked out from the EXIF definition rather than from FixOrientation, whose
+// mirrored cases use FlipH, Transpose and Transverse instead; Rotate90 turns
+// counter-clockwise.
+func orientByHand(img image.Image, o Orientation) image.Image {
+	switch o {
+	case OrientationFlipH: // mirrored left to right
+		return Rotate180(FlipV(img))
+	case OrientationRotate180:
+		return Rotate180(img)
+	case OrientationFlipV: // mirrored top to bottom
+		return FlipV(img)
+	case OrientationTranspose: // mirrored along the main diagonal
+		return FlipV(Rotate90(img))
+	case OrientationRotate270: // stored turned 90 degrees counter-clockwise
+		return Rotate270(img)
+	case OrientationTransverse: // mirrored along the other diagonal
+		return Rotate90(FlipV(img))
+	case OrientationRotate90: // stored turned 90 degrees clockwise
+		return Rotate90(img)
+	default:
+		return img
+	}
+}
+
+// TestDifferential_AutoOrientationMatchesCorrectionByHand decodes each of the
+// orientation test files twice: once with AutoOrientation(true), and once
+// plainly, corrected by orientByHand from the tag ReadOrientation finds. The
+// two must agree pixel for pixel, for the untagged file and all eight tagged
+// ones, and each correction must have the bounds of the upright file.
+func TestDifferential_AutoOrientationMatchesCorrectionByHand(t *testing.T) {
+	t.Parallel()
+
+	upright, err := Open("testdata/orientation_0.jpg")
+	if err != nil {
+		t.Fatalf("Open(orientation_0.jpg): %v", err)
+	}
+
+	for want := OrientationUnspecified; want <= OrientationRotate90; want++ {
+		path := fmt.Sprintf("testdata/orientation_%d.jpg", want)
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+
+			data, err := os.ReadFile(filepath.Clean(path))
+			if err != nil {
+				t.Fatalf("ReadFile: %v", err)
+			}
+
+			tag := ReadOrientation(bytes.NewReader(data))
+			if tag != want {
+				t.Fatalf("ReadOrientation = %d, want %d", tag, want)
+			}
+
+			auto, err := Decode(bytes.NewReader(data), AutoOrientation(true))
+			if err != nil {
+				t.Fatalf("Decode with AutoOrientation: %v", err)
+			}
+			plain, err := Decode(bytes.NewReader(data))
+			if err != nil {
+				t.Fatalf("Decode: %v", err)
+			}
+			byHand := orientByHand(plain, tag)
+
+			if byHand.Bounds() != upright.Bounds() {
+				t.Fatalf("the correction by hand has bounds %v, want the upright file's %v", byHand.Bounds(), upright.Bounds())
+			}
+			if !compareNRGBA(toNRGBA(auto), toNRGBA(byHand), 0) {
+				t.Fatal("AutoOrientation and the correction by hand disagree")
+			}
+		})
+	}
 }

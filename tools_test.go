@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	"runtime"
 	"testing"
 )
 
@@ -1386,5 +1387,95 @@ func TestOverlayCenter(t *testing.T) {
 				t.Fatalf("got result %#v want %#v", got, tc.want)
 			}
 		})
+	}
+}
+
+// compositeLogo returns the image TestCompositeGolden lays over its
+// background: an 80x48 badge, opaque in the middle and fading to transparent
+// over its outer 8 pixels, so every step below has partly transparent pixels
+// to carry.
+func compositeLogo() *image.NRGBA {
+	const w, h = 80, 48
+	logo := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			edge := min(x, y, w-1-x, h-1-y)
+			alpha := uint8(255)
+			if edge < 8 {
+				alpha = uint8(edge * 32)
+			}
+			logo.SetNRGBA(x, y, color.NRGBA{R: uint8(220 - x*2), G: uint8(40 + y*4), B: 180, A: alpha})
+		}
+	}
+	return logo
+}
+
+// composite runs the pipeline TestCompositeGolden pins: the logo is pasted
+// into the middle of a larger transparent canvas, the canvas is turned by an
+// angle that is not a multiple of 90 with a transparent fill, scaled down, and
+// laid over the background at half opacity.
+func composite(background image.Image) *image.NRGBA {
+	canvas := New(120, 120, color.Transparent)
+	canvas = PasteCenter(canvas, compositeLogo())
+	canvas = Rotate(canvas, 27, color.Transparent)
+	canvas = Resize(canvas, 100, 0, Linear)
+	return OverlayCenter(background, canvas, 0.5)
+}
+
+// TestCompositeGolden pins a chain of the functions that handle transparency:
+// New with a transparent fill, PasteCenter, Rotate with a transparent
+// background, Resize and OverlayCenter, finished with a JPEG at quality 80.
+// Each function has tests of its own; this one catches a change that only
+// shows when one function's partly transparent output is the next one's input,
+// such as an overlay that turns a transparent pixel into NaN or into black.
+//
+// The composite is compared with a PNG golden exactly. The JPEG is decoded and
+// compared with a JPEG golden by pixel, since that is what a viewer sees, with
+// the same small allowance the composite gets on other architectures carried
+// through the encoder.
+func TestCompositeGolden(t *testing.T) {
+	t.Parallel()
+
+	got := composite(testdataFlowersSmallPNG)
+	if !got.Opaque() {
+		t.Fatal("an overlay on an opaque background must stay opaque")
+	}
+
+	const pngGolden = "testdata/out_composite.png"
+	want, err := Open(pngGolden)
+	if err != nil {
+		t.Fatalf("Open(%q): %v", pngGolden, err)
+	}
+	if !compareNRGBAGolden(got, toNRGBA(want)) {
+		t.Fatalf("the composite differs from %s", pngGolden)
+	}
+
+	var jpg80, jpg100 bytes.Buffer
+	if err := Encode(&jpg80, got, JPEG, JPEGQuality(80)); err != nil {
+		t.Fatalf("Encode(JPEG, quality 80): %v", err)
+	}
+	if err := Encode(&jpg100, got, JPEG, JPEGQuality(100)); err != nil {
+		t.Fatalf("Encode(JPEG, quality 100): %v", err)
+	}
+	if jpg80.Len() >= jpg100.Len() {
+		t.Errorf("quality 80 wrote %d bytes and quality 100 wrote %d; the quality option did not reach the encoder", jpg80.Len(), jpg100.Len())
+	}
+
+	decoded, err := Decode(&jpg80)
+	if err != nil {
+		t.Fatalf("Decode of the quality 80 JPEG: %v", err)
+	}
+
+	const jpegGolden = "testdata/out_composite_q80.jpg"
+	wantJPEG, err := Open(jpegGolden)
+	if err != nil {
+		t.Fatalf("Open(%q): %v", jpegGolden, err)
+	}
+	delta := 0
+	if runtime.GOARCH != "amd64" {
+		delta = 2
+	}
+	if !compareNRGBA(toNRGBA(decoded), toNRGBA(wantJPEG), delta) {
+		t.Fatalf("the quality 80 JPEG differs from %s", jpegGolden)
 	}
 }
