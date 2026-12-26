@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
-- `go mod tidy` accepts a `replace` of disintegration/imaging with this module. The example imported the package by its own path, so tidy found the module under two paths and stopped with "used for two different module paths". The README describes how to switch, and a test keeps every file of the package from importing it by path.
+- `go mod tidy` accepts a `replace` of disintegration/imaging with this module. It failed with "used for two different module paths" because the example imported the package by its own path.
 
 ### Changed
 
