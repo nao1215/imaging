@@ -26,11 +26,12 @@ Unit tests run on Linux, macOS and Windows with Go 1.26 or later.
 
 ## Switching from disintegration/imaging
 
-Change the import path to `github.com/nao1215/imaging`. It has everything disintegration/imaging v1.6.2 exports, with the same signatures.
+Change the import path. The rest of your code stays the same.
 
-If a dependency imports disintegration/imaging, run `go mod edit -replace=github.com/disintegration/imaging=github.com/nao1215/imaging@v1.0.15` and `go mod tidy` in your module.
-
-disintegration/imaging v1.6.2 panics on the crafted TIFF file of [CVE-2023-36308](https://github.com/advisories/GHSA-q7pp-wcgr-pffx). This package returns an error. If you stay on v1.6.2, updating `golang.org/x/image` to v0.48.0 also stops the panic on that file.
+```diff
+-import "github.com/disintegration/imaging"
++import "github.com/nao1215/imaging"
+```
 
 ## Example
 
@@ -217,7 +218,7 @@ How to run each one is in [doc/testing.md](doc/testing.md).
 
 - A `*image.YCbCr` whose chroma planes are a row short ([disintegration/imaging#159](https://github.com/disintegration/imaging/issues/159)), or any image whose buffer ends before its bounds or whose stride overflows, panics and ends the process. Here the missing pixels read as transparent.
 - A panic inside a worker goroutine, for example from the `At` method of a custom image type, ends the process. Here it reaches the caller, where it can be recovered.
-- An `*image.Paletted` with a short, empty or nil-holding palette panics. Here an undefined index reads as transparent.
+- An `*image.Paletted` with a short, empty or nil-holding palette panics ([CVE-2023-36308](https://github.com/advisories/GHSA-q7pp-wcgr-pffx)). Here an undefined index reads as transparent.
 - `Paste` returns the pasted image at its own size when it covers the whole background. Here the result keeps the background's size.
 - `Overlay` turns a background pixel's color into the byte conversion of NaN where neither layer has alpha. Here the pixel stays as it is.
 - `Rotate` with an infinite or NaN angle panics. Here it returns an empty image.
