@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `go mod tidy` accepts a `replace` of disintegration/imaging with this module. The example imported the package by its own path, so tidy found the module under two paths and stopped with "used for two different module paths". The README describes how to switch, and a test keeps every file of the package from importing it by path.
+
 ### Changed
 
 - A golden test covers transparency carried through a chain of functions: a badge with soft edges pasted into the middle of a transparent `New` canvas, turned 27 degrees by `Rotate` with a transparent fill, scaled by `Resize` with `Linear`, laid over a photo by `OverlayCenter` at opacity 0.5, and written as a JPEG at quality 80. The composite must stay opaque and match `testdata/out_composite.png`, and the decoded JPEG must match `testdata/out_composite_q80.jpg`.

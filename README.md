@@ -24,6 +24,24 @@ Every image processing function accepts any `image.Image` and returns a new `*im
 
 Unit tests run on Linux, macOS and Windows with Go 1.26 or later.
 
+## Switching from disintegration/imaging
+
+This package has every exported function, type and constant of disintegration/imaging v1.6.2, with the same signatures. In your own code, change the import path to `github.com/nao1215/imaging`.
+
+If a dependency imports disintegration/imaging, replace it in your `go.mod` (v1.0.15 or later):
+
+```shell
+go mod edit -replace=github.com/disintegration/imaging=github.com/nao1215/imaging@v1.0.15
+```
+
+```shell
+go mod tidy
+```
+
+Go applies `replace` only in the main module, so a library cannot do this for its users.
+
+No release of disintegration/imaging fixes [CVE-2023-36308](https://github.com/advisories/GHSA-q7pp-wcgr-pffx), a panic on a crafted TIFF file whose pixels index past the palette. This module requires a `golang.org/x/image` whose TIFF decoder returns an error for that file, and it reads a palette index out of range as transparent. See also the [other bugs fixed here](#fixes-not-in-disintegrationimaging).
+
 ## Example
 
 ```go
