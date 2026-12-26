@@ -33,7 +33,7 @@ Change the import path. The rest of your code stays the same.
 +import "github.com/nao1215/imaging"
 ```
 
-If one of your dependencies imports disintegration/imaging, add a `replace` to your `go.mod`.
+If one of your dependencies imports disintegration/imaging, keep the old import path and add a `replace` to your `go.mod` instead.
 
 ```go
 replace github.com/disintegration/imaging => github.com/nao1215/imaging v1.0.15
